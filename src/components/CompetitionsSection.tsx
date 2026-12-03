@@ -59,21 +59,21 @@ export const CompetitionsSection: React.FC<CompetitionsSectionProps> = ({
   const completedOrLiveMatches = useMemo(() => {
     if (!activeCategory) return [];
     return activeCategory.matches.filter(
-      (m) => m.status === 'Completed' || m.status === 'Live'
+      (m) => !m.isBye && (m.status === 'Completed' || m.status === 'Live')
     );
   }, [activeCategory]);
 
   const upcomingMatches = useMemo(() => {
     if (!activeCategory) return [];
-    return activeCategory.matches.filter((m) => m.status === 'Upcoming');
+    return activeCategory.matches.filter((m) => !m.isBye && m.status === 'Upcoming');
   }, [activeCategory]);
 
   if (!activeCategory) {
     return null;
   }
 
-  const getTeamDisplay = (teamId: string | null) => {
-    if (!teamId) return 'TBD';
+  const getTeamDisplay = (teamId: string | null, sourceLabel?: string) => {
+    if (!teamId) return sourceLabel || 'TBD';
     return teamMap.get(teamId)?.name || teamId;
   };
 
@@ -253,7 +253,7 @@ export const CompetitionsSection: React.FC<CompetitionsSectionProps> = ({
                                   : 'text-stone-700 dark:text-stone-300'
                               }`}
                             >
-                              {getTeamDisplay(match.teamAId)}
+                              {getTeamDisplay(match.teamAId, match.sourceLabelA)}
                             </span>
                             {isWinnerA && (
                               <Check
@@ -288,7 +288,7 @@ export const CompetitionsSection: React.FC<CompetitionsSectionProps> = ({
                                   : 'text-stone-700 dark:text-stone-300'
                               }`}
                             >
-                              {getTeamDisplay(match.teamBId)}
+                              {getTeamDisplay(match.teamBId, match.sourceLabelB)}
                             </span>
                             {isWinnerB && (
                               <Check
@@ -418,27 +418,33 @@ export const CompetitionsSection: React.FC<CompetitionsSectionProps> = ({
                       )}
                     </div>
                     <p className="text-base sm:text-lg font-medium text-stone-950 dark:text-stone-50">
-                      <span>{getTeamDisplay(match.teamAId)}</span>
+                      <span>{getTeamDisplay(match.teamAId, match.sourceLabelA)}</span>
                       <span className="mx-2.5 text-xs uppercase tracking-widest text-stone-400 font-normal">
                         {versusLabel}
                       </span>
-                      <span>{getTeamDisplay(match.teamBId)}</span>
+                      <span>{getTeamDisplay(match.teamBId, match.sourceLabelB)}</span>
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-stone-600 dark:text-stone-400 shrink-0">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-stone-400" />
-                      {match.date}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                      <Clock className="w-3.5 h-3.5 text-stone-400" />
-                      {match.time}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-stone-400" />
-                      {match.venue}
-                    </span>
+                    {match.date && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-stone-400" />
+                        {match.date}
+                      </span>
+                    )}
+                    {match.time && (
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                        <Clock className="w-3.5 h-3.5 text-stone-400" />
+                        {match.time}
+                      </span>
+                    )}
+                    {match.venue && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-stone-400" />
+                        {match.venue}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

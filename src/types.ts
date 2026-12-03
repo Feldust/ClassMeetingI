@@ -47,7 +47,7 @@ export interface Announcement {
   priority: AnnouncementPriority;
 }
 
-export type BracketRound = 'Qualifying Round' | 'Quarterfinals' | 'Semifinals' | 'Final';
+export type BracketRound = string;
 export type MatchStatus = 'Completed' | 'Live' | 'Upcoming';
 
 export interface MatchEvent {
@@ -62,9 +62,17 @@ export interface MatchEvent {
 export interface BracketMatch {
   id: string;
   round: BracketRound;
-  matchOrder: number; // 1..4 for QF, 1..2 for SF, 1 for Final
+  roundOrder?: number; // Explicit column order (1 = earliest round, higher = later rounds)
+  matchOrder: number; // Position within the round (1..N)
   teamAId: string | null;
   teamBId: string | null;
+  seedA?: number | null;
+  seedB?: number | null;
+  sourceLabelA?: string;
+  sourceLabelB?: string;
+  isBye?: boolean;
+  nextMatchId?: string | null;
+  nextMatchSlot?: 'A' | 'B' | null;
   scoreA: number | null;
   scoreB: number | null;
   winnerId: string | null;

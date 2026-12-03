@@ -19,6 +19,11 @@ import {
   publishAdminAuthToFirestore,
 } from '../firebase';
 import type { AppDataState, UISettings } from '../types';
+import {
+  BASKET_CLASSMEETING_CAT_ID,
+  createBasketClassmeetingCategory,
+  resolveKoloni15Teams,
+} from '../utils/bracketGenerator';
 
 const LOCAL_DATA_KEY = 'ckd76_app_data_v1';
 const LOCAL_UI_KEY = 'ckd76_ui_settings_v1';
@@ -68,7 +73,7 @@ export function useUISettings() {
 }
 
 function normalizeAppData(incoming: Partial<AppDataState>): AppDataState {
-  return {
+  const base: AppDataState = {
     ...INITIAL_APP_DATA,
     ...incoming,
     banner: {
@@ -97,6 +102,21 @@ function normalizeAppData(incoming: Partial<AppDataState>): AppDataState {
       ? incoming.leaderboards
       : INITIAL_APP_DATA.leaderboards,
   };
+
+  // Non-destructively populate the 15-team Basket Classmeeting I 2026 bracket for pre-migration cloud/local states
+  const isLegacyTimestamp = !base.lastUpdated || base.lastUpdated <= '2026-12-03T00:05:00.000Z';
+  const hasBasketCat = base.categories.some((c) => c.id === BASKET_CLASSMEETING_CAT_ID);
+  if (isLegacyTimestamp && !hasBasketCat) {
+    const { mergedTeams, koloniTeamIds } = resolveKoloni15Teams(base.teams);
+    const basketCat = createBasketClassmeetingCategory(koloniTeamIds);
+    return {
+      ...base,
+      teams: mergedTeams,
+      categories: [basketCat, ...base.categories],
+    };
+  }
+
+  return base;
 }
 
 function formatCloudError(error: unknown): string {

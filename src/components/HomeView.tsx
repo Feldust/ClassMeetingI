@@ -37,14 +37,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
     for (const cat of data.categories) {
       for (const m of cat.matches) {
-        if (m.status === 'Upcoming' || m.status === 'Live') {
+        if (!m.isBye && (m.status === 'Upcoming' || m.status === 'Live')) {
           upcoming.push({
             id: m.id,
             categoryId: cat.id,
             categoryName: cat.name,
             round: m.round,
-            teamA: m.teamAId ? teamMap.get(m.teamAId)?.name || m.teamAId : 'TBD',
-            teamB: m.teamBId ? teamMap.get(m.teamBId)?.name || m.teamBId : 'TBD',
+            teamA: m.teamAId ? teamMap.get(m.teamAId)?.name || m.teamAId : m.sourceLabelA || 'TBD',
+            teamB: m.teamBId ? teamMap.get(m.teamBId)?.name || m.teamBId : m.sourceLabelB || 'TBD',
             date: m.date,
             time: m.time,
             venue: m.venue,
@@ -242,14 +242,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       </p>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400 font-mono tabular-nums shrink-0">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {m.date}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {m.time}
-                      </span>
+                      {m.date && (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {m.date}
+                        </span>
+                      )}
+                      {m.time && (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {m.time}
+                        </span>
+                      )}
                     </div>
                   </button>
                 ))}

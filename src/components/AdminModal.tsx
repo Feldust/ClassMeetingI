@@ -19,7 +19,18 @@ import {
   Cloud,
   CloudOff,
   UserPlus,
+  Wand2,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
+import {
+  ROUND_NAME_PRESETS,
+  applyWinnerAdvancement,
+  createBasketClassmeetingCategory,
+  generateSingleEliminationMatches,
+  getRoundSortRank,
+  resolveKoloni15Teams,
+} from '../utils/bracketGenerator';
 import type { User } from 'firebase/auth';
 import {
   MASTER_EMAIL,
@@ -130,11 +141,18 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [cloudConnecting, setCloudConnecting] = useState(false);
 
   const [selectedCatId, setSelectedCatId] = useState<string>(
-    appData.categories[0]?.id || 'soccer-match'
+    appData.categories[0]?.id || 'basket-classmeeting-2026'
   );
   const [selectedLbId, setSelectedLbId] = useState<string>(
     appData.leaderboards[0]?.id || 'lb-overall'
   );
+  const [roundFilter, setRoundFilter] = useState<string>('ALL');
+  const [showBracketBuilder, setShowBracketBuilder] = useState<boolean>(false);
+  const [genTeamIds, setGenTeamIds] = useState<string[]>(() => appData.teams.map((t) => t.id));
+  const [genDrawMode, setGenDrawMode] = useState<'seeded' | 'sequential'>('seeded');
+  const [genIncludeThirdPlace, setGenIncludeThirdPlace] = useState<boolean>(false);
+  const [genStartDate, setGenStartDate] = useState<string>('3 – 9 Desember 2026');
+  const [genFeedback, setGenFeedback] = useState<string>('');
 
   // Master password rotation & Cloud Organizers state
   const [newAdminPwd, setNewAdminPwd] = useState('');
@@ -173,10 +191,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setDraft(structuredClone(appData));
+      setGenTeamIds(appData.teams.map((t) => t.id));
       setHasUnsavedChanges(false);
       setAuthError('');
       setActionError('');
       setPwdFeedback(null);
+      setGenFeedback('');
+      setRoundFilter('ALL');
     }
   }, [isOpen, appData]);
 
@@ -420,129 +441,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const handleAddCategory = () => {
     onPlaySound('tap');
     const slug = `cat-${Date.now()}`;
-    const t = draft.teams;
+    const participatingIds = draft.teams.map((t) => t.id);
+    const generatedMatches =
+      participatingIds.length >= 2
+        ? generateSingleEliminationMatches({
+            categoryIdPrefix: slug,
+            teamIds: participatingIds,
+            drawMode: 'seeded',
+            venue: 'Lapangan Basket SMA Kolese Loyola',
+            roundDates: ['Desember 2026'],
+            roundTimes: [''],
+          })
+        : [];
     const newCat: CategoryCompetition = {
       id: slug,
       name: 'New Competition',
       tagline: 'Knockout class tournament category.',
       description: 'Official competition bracket and upcoming schedule.',
-      venue: 'Central Courtyard',
-      format: '8-Team Single Elimination',
-      scheduleWindow: 'Nov 20 – Nov 23, 2026',
+      venue: 'Lapangan Basket SMA Kolese Loyola',
+      format: `${Math.max(2, participatingIds.length)}-Team Single Elimination · Seeded Draw`,
+      scheduleWindow: '2 – 9 Desember 2026',
       imageUrl: '/src/assets/images/hero_class_meeting_1795157529622.jpg',
-      matches: [
-        {
-          id: `${slug}-qf1`,
-          round: 'Quarterfinals',
-          matchOrder: 1,
-          teamAId: t[0]?.id || null,
-          teamBId: t[7]?.id || null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 20, 2026',
-          time: '09:00',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-        {
-          id: `${slug}-qf2`,
-          round: 'Quarterfinals',
-          matchOrder: 2,
-          teamAId: t[1]?.id || null,
-          teamBId: t[6]?.id || null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 20, 2026',
-          time: '10:00',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-        {
-          id: `${slug}-qf3`,
-          round: 'Quarterfinals',
-          matchOrder: 3,
-          teamAId: t[2]?.id || null,
-          teamBId: t[5]?.id || null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 20, 2026',
-          time: '11:00',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-        {
-          id: `${slug}-qf4`,
-          round: 'Quarterfinals',
-          matchOrder: 4,
-          teamAId: t[3]?.id || null,
-          teamBId: t[4]?.id || null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 20, 2026',
-          time: '13:00',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-        {
-          id: `${slug}-sf1`,
-          round: 'Semifinals',
-          matchOrder: 1,
-          teamAId: null,
-          teamBId: null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 21, 2026',
-          time: '10:00',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-        {
-          id: `${slug}-sf2`,
-          round: 'Semifinals',
-          matchOrder: 2,
-          teamAId: null,
-          teamBId: null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 21, 2026',
-          time: '11:30',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-        {
-          id: `${slug}-fin`,
-          round: 'Final',
-          matchOrder: 1,
-          teamAId: null,
-          teamBId: null,
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          date: 'Nov 22, 2026',
-          time: '15:00',
-          venue: 'Central Courtyard',
-          events: [],
-        },
-      ],
+      matches: generatedMatches,
     };
     updateDraft((prev) => ({
       ...prev,
       categories: [...prev.categories, newCat],
     }));
     setSelectedCatId(slug);
+    setRoundFilter('ALL');
   };
 
   const handleUpdateCategoryMeta = (catId: string, patch: Partial<CategoryCompetition>) => {
@@ -568,19 +495,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const handleAddMatch = (catId: string) => {
     onPlaySound('tap');
     const cat = draft.categories.find((c) => c.id === catId);
-    const nextOrder = (cat?.matches.length || 0) + 1;
+    const defaultRound =
+      roundFilter !== 'ALL'
+        ? roundFilter
+        : cat?.matches[cat.matches.length - 1]?.round || 'Quarterfinals';
+    const sameRoundMatches = (cat?.matches || []).filter(
+      (m) => m.round.trim().toLowerCase() === defaultRound.trim().toLowerCase()
+    );
+    const maxOrderInRound = sameRoundMatches.reduce(
+      (max, m) => Math.max(max, m.matchOrder || 0),
+      0
+    );
     const newMatch: BracketMatch = {
       id: `${catId}-m-${Date.now()}`,
-      round: 'Quarterfinals',
-      matchOrder: nextOrder,
+      round: defaultRound,
+      roundOrder: getRoundSortRank(defaultRound),
+      matchOrder: maxOrderInRound + 1,
       teamAId: draft.teams[0]?.id || null,
       teamBId: draft.teams[1]?.id || null,
+      seedA: null,
+      seedB: null,
+      isBye: false,
+      nextMatchId: null,
+      nextMatchSlot: null,
       scoreA: null,
       scoreB: null,
       winnerId: null,
       status: 'Upcoming',
-      date: 'Nov 20, 2026',
-      time: '10:00',
+      date: '3 Desember 2026',
+      time: '',
       venue: cat?.venue || 'Central Courtyard',
       note: '',
       referee: '',
@@ -617,49 +560,83 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       ...prev,
       categories: prev.categories.map((cat) => {
         if (cat.id !== catId) return cat;
-        const targetMatch = cat.matches.find((m) => m.id === matchId);
         let nextMatches = cat.matches.map((m) => (m.id === matchId ? { ...m, ...patch } : m));
 
-        // Automatically advance winner to Quarterfinals, Semifinals, or Final
-        if (targetMatch && autoAdvanceTeamId !== undefined) {
-          if (targetMatch.round === 'Qualifying Round') {
-            const qfOrder = Math.ceil(targetMatch.matchOrder / 2);
-            const isSlotA = targetMatch.matchOrder % 2 === 1;
-            nextMatches = nextMatches.map((m) => {
-              if (m.round === 'Quarterfinals' && m.matchOrder === qfOrder) {
-                return isSlotA
-                  ? { ...m, teamAId: autoAdvanceTeamId }
-                  : { ...m, teamBId: autoAdvanceTeamId };
-              }
-              return m;
-            });
-          } else if (targetMatch.round === 'Quarterfinals') {
-            const sfOrder = targetMatch.matchOrder <= 2 ? 1 : 2;
-            const isSlotA = targetMatch.matchOrder % 2 === 1;
-            nextMatches = nextMatches.map((m) => {
-              if (m.round === 'Semifinals' && m.matchOrder === sfOrder) {
-                return isSlotA
-                  ? { ...m, teamAId: autoAdvanceTeamId }
-                  : { ...m, teamBId: autoAdvanceTeamId };
-              }
-              return m;
-            });
-          } else if (targetMatch.round === 'Semifinals') {
-            const isSlotA = targetMatch.matchOrder === 1;
-            nextMatches = nextMatches.map((m) => {
-              if (m.round === 'Final' && m.matchOrder === 1) {
-                return isSlotA
-                  ? { ...m, teamAId: autoAdvanceTeamId }
-                  : { ...m, teamBId: autoAdvanceTeamId };
-              }
-              return m;
-            });
-          }
+        if (autoAdvanceTeamId !== undefined) {
+          nextMatches = applyWinnerAdvancement(nextMatches, matchId, autoAdvanceTeamId);
         }
 
         return { ...cat, matches: nextMatches };
       }),
     }));
+  };
+
+  const handleGenerateBracket = (catId: string) => {
+    if (genTeamIds.length < 2) {
+      onPlaySound('error');
+      setGenFeedback('Select at least 2 teams to generate a bracket.');
+      return;
+    }
+    onPlaySound('chime');
+    const cat = draft.categories.find((c) => c.id === catId);
+    const generated = generateSingleEliminationMatches({
+      categoryIdPrefix: `${catId}-${Date.now().toString().slice(-4)}`,
+      teamIds: genTeamIds,
+      drawMode: genDrawMode,
+      includeThirdPlace: genIncludeThirdPlace,
+      venue: cat?.venue || 'Lapangan Basket SMA Kolese Loyola',
+      roundDates: [genStartDate.trim() || 'Desember 2026'],
+      roundTimes: [''],
+    });
+    updateDraft((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id === catId
+          ? {
+              ...c,
+              format: `${genTeamIds.length}-Team Single Elimination · ${
+                genDrawMode === 'seeded' ? 'Seeded Draw' : 'Sequential Draw'
+              }`,
+              matches: generated,
+            }
+          : c
+      ),
+    }));
+    setRoundFilter('ALL');
+    setGenFeedback(
+      `Generated ${generated.length} bracket fixtures for ${genTeamIds.length} teams (automatic Byes resolved). Click Save Changes to publish.`
+    );
+  };
+
+  const handleLoadBasketPreset = (targetCatId?: string) => {
+    onPlaySound('chime');
+    updateDraft((prev) => {
+      const { mergedTeams, koloniTeamIds } = resolveKoloni15Teams(prev.teams);
+      const existingTarget = targetCatId
+        ? prev.categories.find((c) => c.id === targetCatId)
+        : prev.categories.find((c) => c.id === 'basket-classmeeting-2026');
+      const presetCat = createBasketClassmeetingCategory(
+        koloniTeamIds,
+        existingTarget?.id
+      );
+
+      const existsInList = prev.categories.some((c) => c.id === presetCat.id);
+      const nextCategories = existsInList
+        ? prev.categories.map((c) => (c.id === presetCat.id ? presetCat : c))
+        : [presetCat, ...prev.categories];
+
+      setSelectedCatId(presetCat.id);
+      setGenTeamIds(koloniTeamIds);
+      return {
+        ...prev,
+        teams: mergedTeams,
+        categories: nextCategories,
+      };
+    });
+    setRoundFilter('ALL');
+    setGenFeedback(
+      'Loaded BASKET CLASSMEETING I 2026 (15 Koloni teams, Seeded Draw with Koloni #1 Round 1 Bye). Click Save Changes to publish.'
+    );
   };
 
   const handleAddMatchEvent = (catId: string, matchId: string) => {
@@ -2584,6 +2561,206 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 </div>
               </div>
 
+              {/* Flexible Bracket Builder & Preset Generator */}
+              <div className="rounded-xl bg-white dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-serif text-base font-semibold flex items-center gap-2">
+                      <Wand2 className="w-4 h-4 text-[var(--accent-text)]" />
+                      <span>Flexible Bracket Generator &amp; Schedule Presets</span>
+                    </h3>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                      Generate any bracket size (2–32 teams) with automatic Byes, seeded draws, or load the 15-team Basket Classmeeting I 2026 schedule.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadBasketPreset(activeCat.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--accent-primary)] text-white hover:opacity-95 cursor-pointer"
+                    >
+                      <span>Fill Basket Classmeeting I 2026 (15 Koloni)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onPlaySound('tap');
+                        setShowBracketBuilder((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                    >
+                      <span>{showBracketBuilder ? 'Hide Generator' : 'Custom Bracket Generator'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {genFeedback && (
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                    {genFeedback}
+                  </p>
+                )}
+
+                {showBracketBuilder && (
+                  <div className="pt-4 border-t border-stone-100 dark:border-stone-800 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs text-stone-500 mb-1">Draw Format</label>
+                        <select
+                          value={genDrawMode}
+                          onChange={(e) =>
+                            setGenDrawMode(e.target.value as 'seeded' | 'sequential')
+                          }
+                          className="w-full px-3 py-2 text-xs rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800"
+                        >
+                          <option value="seeded">Seeded Draw (Top seeds get Byes)</option>
+                          <option value="sequential">Sequential Order (1v2, 3v4...)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-stone-500 mb-1">
+                          Default Schedule Window / Date
+                        </label>
+                        <input
+                          type="text"
+                          value={genStartDate}
+                          onChange={(e) => setGenStartDate(e.target.value)}
+                          placeholder="e.g. 3 – 9 Desember 2026"
+                          className="w-full px-3 py-2 text-xs rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800"
+                        />
+                      </div>
+                      <div className="flex items-end pb-1.5">
+                        <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={genIncludeThirdPlace}
+                            onChange={(e) => setGenIncludeThirdPlace(e.target.checked)}
+                            className="accent-[var(--accent-primary)]"
+                          />
+                          <span>Include 3rd Place Match</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Participating Seeded Teams Picker */}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-stone-700 dark:text-stone-300">
+                          Participating Teams &amp; Seed Order ({genTeamIds.length} selected)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setGenTeamIds(draft.teams.map((t) => t.id))}
+                            className="text-[11px] underline text-stone-600 dark:text-stone-400 cursor-pointer"
+                          >
+                            Select All ({draft.teams.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGenTeamIds([])}
+                            className="text-[11px] underline text-stone-600 dark:text-stone-400 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-2 rounded-lg bg-stone-50 dark:bg-stone-900/50 border border-stone-200 dark:border-stone-800">
+                        {draft.teams.map((team) => {
+                          const seedIdx = genTeamIds.indexOf(team.id);
+                          const selected = seedIdx !== -1;
+                          return (
+                            <div
+                              key={team.id}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border text-xs ${
+                                selected
+                                  ? 'bg-white dark:bg-stone-800 border-stone-300 dark:border-stone-700'
+                                  : 'border-transparent opacity-60'
+                              }`}
+                            >
+                              <label className="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                                <input
+                                  type="checkbox"
+                                  checked={selected}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setGenTeamIds((prev) => [...prev, team.id]);
+                                    } else {
+                                      setGenTeamIds((prev) => prev.filter((id) => id !== team.id));
+                                    }
+                                  }}
+                                  className="accent-[var(--accent-primary)]"
+                                />
+                                <span className="truncate font-medium">
+                                  {selected ? `#${seedIdx + 1} ` : ''}
+                                  {team.name}
+                                </span>
+                              </label>
+                              {selected && (
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={seedIdx === 0}
+                                    onClick={() =>
+                                      setGenTeamIds((prev) => {
+                                        if (seedIdx <= 0) return prev;
+                                        const next = [...prev];
+                                        [next[seedIdx - 1], next[seedIdx]] = [
+                                          next[seedIdx],
+                                          next[seedIdx - 1],
+                                        ];
+                                        return next;
+                                      })
+                                    }
+                                    aria-label="Move seed up"
+                                    className="p-0.5 rounded hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={seedIdx === genTeamIds.length - 1}
+                                    onClick={() =>
+                                      setGenTeamIds((prev) => {
+                                        if (seedIdx >= prev.length - 1) return prev;
+                                        const next = [...prev];
+                                        [next[seedIdx], next[seedIdx + 1]] = [
+                                          next[seedIdx + 1],
+                                          next[seedIdx],
+                                        ];
+                                        return next;
+                                      })
+                                    }
+                                    aria-label="Move seed down"
+                                    className="p-0.5 rounded hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowDown className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] text-stone-500">
+                          Replaces current fixtures in &ldquo;{activeCat.name}&rdquo; with a freshly linked tree.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateBracket(activeCat.id)}
+                          className="px-4 py-2 text-xs font-semibold rounded-lg bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900 hover:opacity-90 cursor-pointer"
+                        >
+                          Generate {genTeamIds.length}-Team Bracket
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Bracket & Upcoming Matches Editor */}
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2592,7 +2769,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       Bracket &amp; Upcoming Fixtures ({activeCat.matches.length})
                     </h3>
                     <p className="text-xs text-stone-500 dark:text-stone-400">
-                      Choosing a winner advances that team automatically; add scorers (&ldquo;Goal by&rdquo;) and MVPs to show when clicked.
+                      Supports custom round names, seeds, Byes, and automatic winner advancement along linked matches.
                     </p>
                   </div>
                   <button
@@ -2605,39 +2782,105 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </button>
                 </div>
 
+                {/* Round Filter Pills */}
+                {activeCat.matches.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setRoundFilter('ALL')}
+                      className={`px-3 py-1 rounded-md text-xs font-medium border whitespace-nowrap shrink-0 cursor-pointer ${
+                        roundFilter === 'ALL'
+                          ? 'bg-stone-900 text-stone-50 border-stone-900 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
+                          : 'bg-white dark:bg-[#1C1917] border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-400'
+                      }`}
+                    >
+                      All Rounds ({activeCat.matches.length})
+                    </button>
+                    {Array.from(new Set(activeCat.matches.map((m) => m.round)))
+                      .sort((a, b) => getRoundSortRank(a) - getRoundSortRank(b))
+                      .map((rName) => {
+                        const rCount = activeCat.matches.filter((m) => m.round === rName).length;
+                        return (
+                          <button
+                            key={rName}
+                            type="button"
+                            onClick={() => setRoundFilter(rName)}
+                            className={`px-3 py-1 rounded-md text-xs font-medium border whitespace-nowrap shrink-0 cursor-pointer ${
+                              roundFilter === rName
+                                ? 'bg-stone-900 text-stone-50 border-stone-900 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
+                                : 'bg-white dark:bg-[#1C1917] border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-400'
+                            }`}
+                          >
+                            {rName} ({rCount})
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+
                 <datalist id="match-event-presets">
                   {EVENT_TYPE_PRESETS.map((preset) => (
                     <option key={preset} value={preset} />
                   ))}
                 </datalist>
 
-                {activeCat.matches.map((match) => (
+                <datalist id="bracket-round-presets">
+                  {ROUND_NAME_PRESETS.map((preset) => (
+                    <option key={preset} value={preset} />
+                  ))}
+                </datalist>
+
+                {activeCat.matches
+                  .filter((m) => roundFilter === 'ALL' || m.round === roundFilter)
+                  .sort(
+                    (a, b) =>
+                      getRoundSortRank(a.round, a.roundOrder) -
+                        getRoundSortRank(b.round, b.roundOrder) || a.matchOrder - b.matchOrder
+                  )
+                  .map((match) => (
                   <div
                     key={match.id}
                     className="rounded-xl bg-white dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 p-4 space-y-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-100 dark:border-stone-800">
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
+                        <input
+                          type="text"
+                          list="bracket-round-presets"
                           value={match.round}
                           onChange={(e) =>
                             handleUpdateMatch(activeCat.id, match.id, {
-                              round: e.target.value as BracketRound,
+                              round: e.target.value,
                             })
                           }
-                          className="px-2 py-1 text-xs font-medium rounded-md bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
-                        >
-                          <option value="Qualifying Round">Qualifying Round</option>
-                          <option value="Quarterfinals">Quarterfinals</option>
-                          <option value="Semifinals">Semifinals</option>
-                          <option value="Final">Final</option>
-                        </select>
+                          placeholder="Round name"
+                          className="w-40 px-2.5 py-1 text-xs font-medium rounded-md bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                        />
+                        <label className="inline-flex items-center gap-1 text-xs text-stone-500">
+                          <span>Col #</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={match.roundOrder ?? ''}
+                            placeholder="auto"
+                            onChange={(e) =>
+                              handleUpdateMatch(activeCat.id, match.id, {
+                                roundOrder:
+                                  e.target.value === ''
+                                    ? undefined
+                                    : Math.max(1, Number(e.target.value) || 1),
+                              })
+                            }
+                            className="w-12 px-1.5 py-0.5 text-xs font-mono rounded-md bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
+                          />
+                        </label>
                         <label className="inline-flex items-center gap-1 text-xs text-stone-500">
                           <span>Match #</span>
                           <input
                             type="number"
                             min={1}
-                            max={16}
+                            max={32}
                             value={match.matchOrder}
                             onChange={(e) =>
                               handleUpdateMatch(activeCat.id, match.id, {
@@ -2646,6 +2889,31 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             }
                             className="w-12 px-1.5 py-0.5 text-xs font-mono rounded-md bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
                           />
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-300 cursor-pointer ml-1">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(match.isBye)}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              const advancingId = checked
+                                ? match.teamAId || match.teamBId || null
+                                : null;
+                              handleUpdateMatch(
+                                activeCat.id,
+                                match.id,
+                                {
+                                  isBye: checked,
+                                  winnerId: advancingId,
+                                  status: checked ? 'Completed' : 'Upcoming',
+                                  note: checked ? 'Bye — Advances without playing' : match.note,
+                                },
+                                advancingId
+                              );
+                            }}
+                            className="accent-[var(--accent-primary)]"
+                          />
+                          <span>BYE</span>
                         </label>
                       </div>
 
@@ -2673,6 +2941,79 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
+                      </div>
+                    </div>
+
+                    {/* Optional Seed & Next Match Link Row */}
+                    <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end text-xs">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] text-stone-500 mb-1">Seed A</label>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="—"
+                          value={match.seedA ?? ''}
+                          onChange={(e) =>
+                            handleUpdateMatch(activeCat.id, match.id, {
+                              seedA: e.target.value === '' ? null : Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] text-stone-500 mb-1">Seed B</label>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="—"
+                          value={match.seedB ?? ''}
+                          onChange={(e) =>
+                            handleUpdateMatch(activeCat.id, match.id, {
+                              seedB: e.target.value === '' ? null : Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800"
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-5">
+                        <label className="block text-[11px] text-stone-500 mb-1">
+                          Winner Advances To (Optional Link)
+                        </label>
+                        <select
+                          value={match.nextMatchId || ''}
+                          onChange={(e) =>
+                            handleUpdateMatch(activeCat.id, match.id, {
+                              nextMatchId: e.target.value || null,
+                            })
+                          }
+                          className="w-full px-2 py-1.5 text-xs rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800"
+                        >
+                          <option value="">Auto by round order</option>
+                          {activeCat.matches
+                            .filter((other) => other.id !== match.id)
+                            .map((other) => (
+                              <option key={other.id} value={other.id}>
+                                {other.round} · Match #{other.matchOrder}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                      <div className="col-span-2 sm:col-span-3">
+                        <label className="block text-[11px] text-stone-500 mb-1">Target Slot</label>
+                        <select
+                          value={match.nextMatchSlot || 'A'}
+                          disabled={!match.nextMatchId}
+                          onChange={(e) =>
+                            handleUpdateMatch(activeCat.id, match.id, {
+                              nextMatchSlot: e.target.value as 'A' | 'B',
+                            })
+                          }
+                          className="w-full px-2 py-1.5 text-xs rounded-lg bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 disabled:opacity-50"
+                        >
+                          <option value="A">Slot A (Top)</option>
+                          <option value="B">Slot B (Bottom)</option>
+                        </select>
                       </div>
                     </div>
 
